@@ -304,7 +304,7 @@ function buildShell() {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Impostazioni', onclick: openSettings },
         icon('M4 7h10M18 7h2M4 17h4M12 17h8M16 4.500v5M10 14.500v5'))),
     els.banner = h('div'),
-    els.hero = h('div'),
+    els.hero = h('div', { class: 'featured' }),
     buildComposer(),
     els.upcoming = h('section'),
     els.history = h('section'));
@@ -412,15 +412,21 @@ function renderHome() {
       h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => copy(inviteCode) }, 'Copia il codice')));
   }
 
-  const latest = partner && notes.find((n) => n.author_id === partner.id);
-  if (latest) {
-    els.hero.replaceChildren(h('figure', { class: `hero${latest.body.length > 90 ? ' hero-long' : ''}`, style: { background: partner.color } },
-      h('blockquote', null, latest.body),
-      h('figcaption', null, `${partner.name}, ${relativeTime(latest.created_at)}`)));
-  } else if (partner) {
-    els.hero.replaceChildren(h('p', { class: 'empty' }, `${partner.name} non ti ha ancora scritto. Comincia tu.`));
-  } else {
-    els.hero.replaceChildren();
+  // In evidenza: l'ultima frase di ciascuno, la più recente in alto.
+  const featured = [partner, me]
+    .map((person) => person && notes.find((n) => n.author_id === person.id))
+    .filter(Boolean)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  els.hero.replaceChildren(...featured.map((note) => {
+    const mine = note.author_id === me.id;
+    const author = personOf(note.author_id);
+    const classes = ['hero', mine && 'hero-mine', note.body.length > 90 && 'hero-long'];
+    return h('figure', { class: classes.filter(Boolean).join(' '), style: { background: author.color } },
+      h('blockquote', null, note.body),
+      h('figcaption', null, `${nameOf(author)}, ${relativeTime(note.created_at)}`, mine && deleteNoteButton(note)));
+  }));
+  if (partner && !featured.some((n) => n.author_id === partner.id)) {
+    els.hero.append(h('p', { class: 'empty' }, `${partner.name} non ti ha ancora scritto.${featured.length ? '' : ' Comincia tu.'}`));
   }
 
   els.noteInput.placeholder = partner ? `Scrivi qualcosa a ${partner.name}` : 'Scrivi una frase';
@@ -439,7 +445,7 @@ function renderHome() {
         h('ul', { class: 'events' }, g.events.map((ev) => eventRow(ev, g.day)))))
       : [h('p', { class: 'empty' }, "Nessun impegno in arrivo. Aggiungine uno dall'Agenda.")]));
 
-  const older = notes.filter((n) => n !== latest);
+  const older = notes.filter((n) => !featured.includes(n));
   els.history.replaceChildren();
   if (!older.length) return;
   els.history.append(
@@ -450,14 +456,18 @@ function renderHome() {
       return h('li', { class: mine ? 'note note-mine' : 'note', style: { '--c': author?.color ?? 'var(--muted)' } },
         h('p', null, note.body),
         h('small', null, `${nameOf(author)}, ${relativeTime(note.created_at)}`),
-        mine && h('button', {
-          class: 'link', type: 'button',
-          onclick: (e) => {
-            if (!confirm('Eliminare questa frase?')) return;
-            busy(e.currentTarget, async () => { await store.deleteNote(note.id); await refresh(); });
-          },
-        }, 'Elimina'));
+        mine && deleteNoteButton(note));
     })));
+}
+
+function deleteNoteButton(note) {
+  return h('button', {
+    class: 'link', type: 'button',
+    onclick: (e) => {
+      if (!confirm('Eliminare questa frase?')) return;
+      busy(e.currentTarget, async () => { await store.deleteNote(note.id); await refresh(); });
+    },
+  }, 'Elimina');
 }
 
 /* ---------- agenda ---------- */
