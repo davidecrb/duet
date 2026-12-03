@@ -18,6 +18,17 @@ Un'app web installabile (PWA) per Android e iPhone. Ognuno la usa sul proprio te
 **Impostazioni**
 - Nome e colore personale: Blu, Arancio, Verde, Prugna, Burgundy.
 - Tema Automatico (segue il telefono), Chiaro o Scuro. La scelta vale solo per il telefono su cui la fai.
+- **Esci da questo account** (con conferma): i dati restano salvati.
+- **Abbandona l'agenda** (con conferma, non si può annullare): vedi sotto.
+
+### Cosa succede se abbandoni l'agenda
+
+- I tuoi impegni "Solo mio" e le tue frasi vengono cancellati.
+- Gli impegni "Di entrambi" restano alla persona che rimane.
+- Il codice di invito cambia. Chi entra con il nuovo codice vede gli impegni, ma non le frasi scritte prima dell'abbandono.
+- Il tuo account resta: puoi creare un'altra agenda o entrare in una con un codice.
+- Se eri l'unica persona, l'agenda viene cancellata del tutto.
+- Per far entrare una persona **senza account** devi riattivare per un momento **Allow new users to sign up** in Supabase.
 
 ## Com'è fatta
 
@@ -90,6 +101,14 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 
 ---
 
+## Aggiornare da una versione precedente
+
+1. Se avevi già eseguito `schema.sql` prima dell'arrivo di "Abbandona l'agenda": in Supabase, **SQL Editor**, esegui una volta `supabase/aggiornamento-abbandona.sql`. Non cancella dati. Se risponde che la colonna `board_since` esiste già, l'avevi già eseguito.
+2. Su GitHub carica i file nuovi, **senza sovrascrivere il tuo `config.js`**.
+3. Chiudi e riapri l'app su entrambi i telefoni.
+
+---
+
 ## Privacy e sicurezza
 
 - Il repository è pubblico: tutti possono leggere il **codice**, non i vostri **dati**. URL e chiave publishable sono pensati per stare in chiaro.
@@ -131,7 +150,8 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 | `theme.js` | Tema chiaro e scuro |
 | `config.js` | I tuoi valori Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installazione sul telefono |
-| `supabase/schema.sql` | Database e regole di accesso |
+| `supabase/schema.sql` | Database e regole di accesso (installazione nuova) |
+| `supabase/aggiornamento-abbandona.sql` | Solo per aggiornare un database già creato |
 
 ## Licenze
 

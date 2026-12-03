@@ -124,6 +124,8 @@ textarea { resize: vertical; }
 }
 .btn-quiet { background: transparent; border-color: var(--line); color: var(--ink); }
 .btn-danger { background: transparent; border-color: transparent; color: var(--danger); margin-right: auto; }
+.btn-outline-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn-solid-danger { background: #b3261e; border-color: color-mix(in srgb, white var(--lift), #b3261e); }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 50%; }
 .text-btn { min-height: 44px; padding: 0 10px; background: none; border: 0; font-weight: 600; }
 .link { min-height: 36px; padding: 4px 0; background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 0.875rem; }
@@ -277,6 +279,23 @@ fieldset legend { padding: 0; margin-bottom: 4px; font-size: 0.875rem; color: va
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .form-error { color: var(--danger); font-size: 0.9375rem; }
 .form-error:empty { display: none; }
+
+.account { display: grid; gap: 10px; margin-top: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.account .link { justify-self: center; }
+
+.confirm {
+  width: min(calc(100% - 32px), 400px);
+  padding: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.confirm::backdrop { background: rgb(8 11 30 / 0.6); }
+.confirm h2 { margin: 0 0 8px; }
+.confirm p { margin-bottom: 20px; }
+.confirm .actions { flex-wrap: wrap; }
+.confirm .btn { white-space: nowrap; }
 
 /* ---------- accesso ---------- */
 

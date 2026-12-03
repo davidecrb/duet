@@ -53,7 +53,8 @@ function icon(path) {
 function toast(message) {
   document.querySelector('.toast')?.remove();
   const el = h('div', { class: 'toast', role: 'status' }, message);
-  document.body.append(el);
+  // Dentro la scheda aperta, altrimenti resterebbe nascosto dietro.
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(el);
   setTimeout(() => el.remove(), 4000);
 }
 
@@ -78,6 +79,40 @@ async function copy(text) {
     toast(`Il codice è ${text}`);
   }
 }
+
+// Finestra di conferma: vale "sì" solo se si preme il tasto di conferma.
+function ask({ title, text, confirmLabel, danger = false }) {
+  return new Promise((resolve) => {
+    let answer = false;
+    const cancel = h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => dialog.close() }, 'Annulla');
+    const ok = h('button', {
+      class: danger ? 'btn btn-solid-danger' : 'btn', type: 'button',
+      onclick: () => { answer = true; dialog.close(); },
+    }, confirmLabel);
+    const dialog = h('dialog', {
+      class: 'confirm', 'aria-labelledby': 'confirm-title',
+      onclose: () => { dialog.remove(); resolve(answer); },
+    }, h('h2', { id: 'confirm-title' }, title), h('p', null, text), h('div', { class: 'actions' }, cancel, ok));
+    document.body.append(dialog);
+    dialog.showModal();
+    cancel.focus();
+  });
+}
+
+const confirmSignOut = () => ask({
+  title: 'Uscire da questo account?',
+  text: 'Esci solo su questo telefono. I tuoi dati restano salvati: per rientrare ti serviranno email e password.',
+  confirmLabel: 'Sì, esci',
+});
+
+const confirmLeave = () => ask({
+  title: "Abbandonare l'agenda?",
+  text: data.partner
+    ? `I tuoi impegni "Solo mio" e le tue frasi saranno cancellati per sempre. Quelli "Di entrambi" restano nell'agenda di ${data.partner.name}. Per rientrare ti servirà un nuovo codice.`
+    : "Sei l'unica persona in questa agenda: tutti gli impegni e le frasi saranno cancellati per sempre.",
+  confirmLabel: 'Sì, abbandona',
+  danger: true,
+});
 
 /* ---------- avvio e accesso ---------- */
 
@@ -164,7 +199,14 @@ function showPairing() {
     h('p', null, "Se l'altra persona ha già creato l'agenda:"),
     field('Codice di invito', code),
     join,
-    h('button', { class: 'link', type: 'button', onclick: async () => { await store.signOut(); showLogin(); } }, 'Esci')));
+    h('button', {
+      class: 'link', type: 'button',
+      onclick: async (e) => {
+        const button = e.currentTarget;
+        if (!(await confirmSignOut())) return;
+        busy(button, async () => { await store.signOut(); showLogin(); }, (err) => { error.textContent = err.message; });
+      },
+    }, 'Esci da questo account')));
 }
 
 /* ---------- app ---------- */
@@ -191,6 +233,7 @@ async function refresh() {
   const next = await store.load();
   if (mine !== loadNumber) return; // è già partito un aggiornamento più recente
   if (!next.me) return route();
+  if (data.partner && !next.partner) toast(`${data.partner.name} ha abbandonato l'agenda`);
   data = next;
   render();
 }
@@ -577,15 +620,32 @@ function buildSettings() {
   s.code = h('div', { class: 'invite' });
   s.error = h('p', { class: 'form-error', role: 'alert' });
   const save = h('button', { class: 'btn', type: 'submit' }, 'Salva');
-  const leave = h('button', {
-    class: 'link', type: 'button',
-    onclick: (e) => busy(e.currentTarget, async () => {
-      await store.signOut();
-      s.dialog.close();
-      stopApp();
-      await route();
-    }),
-  }, store.mode === 'demo' ? 'Ripristina i dati di esempio' : 'Esci da questo telefono');
+  s.accountError = h('p', { class: 'form-error', role: 'alert' });
+  // Chiede conferma, esegue e torna alla schermata giusta.
+  const accountButton = (label, className, confirmFirst, action, done) => h('button', {
+    class: className, type: 'button',
+    onclick: async (e) => {
+      const button = e.currentTarget;
+      s.accountError.textContent = '';
+      if (confirmFirst && !(await confirmFirst())) return;
+      busy(button, async () => {
+        await action();
+        s.dialog.close();
+        stopApp();
+        await route();
+        if (done) toast(done);
+      }, (err) => { s.accountError.textContent = err.message; });
+    },
+  }, label);
+
+  const account = h('div', { class: 'account' },
+    s.accountError,
+    store.mode === 'demo'
+      ? accountButton('Ripristina i dati di esempio', 'link', null, () => store.signOut())
+      : [
+        accountButton('Esci da questo account', 'btn btn-quiet', confirmSignOut, () => store.signOut()),
+        accountButton("Abbandona l'agenda", 'btn btn-outline-danger', confirmLeave, () => store.leaveSpace(), "Hai abbandonato l'agenda"),
+      ]);
 
   const form = h('form', {
     novalidate: true,
@@ -611,7 +671,7 @@ function buildSettings() {
   s.code,
   s.error,
   h('div', { class: 'actions' }, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => s.dialog.close() }, 'Annulla'), save),
-  leave);
+  account);
 
   // Chiudendo senza salvare si torna al tema precedente.
   s.dialog = h('dialog', { class: 'sheet', onclose: () => window.duettoTheme.reset() }, form);
@@ -625,6 +685,7 @@ function openSettings() {
   for (const { input } of s.swatches) input.checked = input.value === data.me.color;
   for (const { input } of s.themes) input.checked = input.value === window.duettoTheme.saved();
   s.error.textContent = '';
+  s.accountError.textContent = '';
   s.code.replaceChildren();
   if (!data.partner) {
     s.code.append(

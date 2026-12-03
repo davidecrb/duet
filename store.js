@@ -81,6 +81,10 @@ function cloudStore(sb) {
       unwrap(await sb.auth.signOut({ scope: 'local' }));
     },
 
+    async leaveSpace() {
+      unwrap(await sb.rpc('leave_space'));
+    },
+
     async createSpace(name) {
       unwrap(await sb.rpc('create_space', { p_name: name }));
     },
@@ -92,7 +96,7 @@ function cloudStore(sb) {
     async load() {
       const [profiles, space, events, notes] = await Promise.all([
         sb.from('profiles').select('id, display_name, color').then(unwrap),
-        sb.from('spaces').select('invite_code').single().then(unwrap),
+        sb.from('spaces').select('invite_code').maybeSingle().then(unwrap),
         allEvents(),
         sb.from('messages')
           .select('id, author_id, body, created_at')
@@ -104,7 +108,7 @@ function cloudStore(sb) {
       return {
         me: people.find((p) => p.id === userId),
         partner: people.find((p) => p.id !== userId) ?? null,
-        inviteCode: space.invite_code,
+        inviteCode: space?.invite_code ?? null, // null se hai abbandonato da un altro dispositivo
         events,
         notes,
       };

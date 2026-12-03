@@ -8,7 +8,9 @@ create table public.spaces (
   id          uuid primary key default gen_random_uuid(),
   invite_code text not null unique
               default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  -- Chi entra dopo un abbandono non vede le frasi scritte prima di questa data.
+  board_since timestamptz not null default '-infinity'
 );
 
 create table public.profiles (
@@ -139,11 +141,49 @@ create policy events_delete on public.events for delete to authenticated
   using (space_id = public.my_space_id() and (owner_id = auth.uid() or together));
 
 create policy messages_read on public.messages for select to authenticated
-  using (space_id = public.my_space_id());
+  using (
+    space_id = public.my_space_id()
+    and (author_id = auth.uid()
+         or created_at > (select s.board_since from public.spaces s where s.id = space_id))
+  );
 create policy messages_insert on public.messages for insert to authenticated
   with check (space_id = public.my_space_id() and author_id = auth.uid());
 create policy messages_delete_own on public.messages for delete to authenticated
   using (author_id = auth.uid());
+
+-- Abbandono dell'agenda.
+create function public.leave_space() returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  mine  uuid;
+  other uuid;
+begin
+  select space_id into mine from public.profiles where id = auth.uid();
+  if mine is null then
+    raise exception 'Non fai parte di nessuna agenda.';
+  end if;
+  -- Blocca l'agenda, cosi' uscite e ingressi non si accavallano.
+  perform 1 from public.spaces where id = mine for update;
+  select id into other from public.profiles where space_id = mine and id <> auth.uid();
+  if other is null then
+    delete from public.spaces where id = mine;  -- ultima persona: si cancella tutto
+    return;
+  end if;
+  -- Gli impegni "di entrambi" passano a chi resta.
+  update public.events set owner_id = other
+   where space_id = mine and owner_id = auth.uid() and together;
+  -- Con il profilo spariscono gli altri impegni e le frasi di chi esce.
+  delete from public.profiles where id = auth.uid();
+  -- Il vecchio codice non vale piu'.
+  update public.spaces
+     set invite_code = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),
+         board_since = now()
+   where id = mine;
+end $$;
+
+revoke execute on function public.leave_space() from public, anon;
+grant execute on function public.leave_space() to authenticated;
 
 -- Aggiornamenti in tempo reale sui due telefoni.
 alter publication supabase_realtime add table public.profiles, public.events, public.messages;
