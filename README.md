@@ -18,6 +18,7 @@ Un'app web installabile (PWA) per Android e iPhone. Ognuno la usa sul proprio te
 **Impostazioni**
 - Nome e colore personale: Blu, Arancio, Verde, Prugna, Burgundy.
 - Tema Automatico (segue il telefono), Chiaro o Scuro. La scelta vale solo per il telefono su cui la fai.
+- **Notifiche** (facoltative, vedi sotto): un avviso sul telefono **solo** quando l'altra persona scrive una frase. Nessun'altra notifica. Si attivano e disattivano per ogni telefono.
 - **Esci da questo account** (con conferma): i dati restano salvati.
 - **Abbandona l'agenda** (con conferma, non si può annullare): vedi sotto.
 
@@ -101,11 +102,71 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 
 ---
 
+## Notifiche (facoltative)
+
+Con le notifiche attive, quando una persona scrive una frase l'altra riceve un avviso sul telefono, anche con l'app chiusa. Gli impegni non mandano notifiche. Servono circa 15 minuti, da computer, dopo aver completato l'installazione.
+
+Come funziona: alla nuova frase il database chiama una piccola funzione su Supabase (`duetto-notifiche`), che manda la notifica ai telefoni dell'altra persona. Il testo è cifrato fino al telefono: i servizi di Google e Apple che lo consegnano non possono leggerlo.
+
+### N1. Crea le chiavi
+
+1. Assicurati che su GitHub ci siano i file nuovi, compreso `chiavi-notifiche.html`.
+2. Apri `https://TUONOME.github.io/duetto/chiavi-notifiche.html`.
+3. La pagina mostra tre valori: **VAPID_PUBLIC_KEY**, **VAPID_PRIVATE_KEY** e **DUETTO_SEGRETO**. Tienila aperta finché non hai finito (ricaricandola cambiano).
+
+> La chiave privata e il segreto non vanno mai su GitHub né in `config.js`.
+
+### N2. Prepara il database
+
+1. In Supabase, **SQL Editor**: incolla tutto `supabase/notifiche.sql` e premi **Run**.
+2. Apri una nuova query, incolla queste due righe con i **tuoi** valori (il Project URL del passo 1.4 e DUETTO_SEGRETO) e premi **Run**:
+   ```sql
+   select vault.create_secret('https://xxxx.supabase.co', 'duetto_url');
+   select vault.create_secret('IL-TUO-DUETTO_SEGRETO', 'duetto_segreto');
+   ```
+   Restano cifrati nel Vault di Supabase. Non salvare questa query.
+
+### N3. Crea la funzione che invia
+
+1. In Supabase vai in **Edge Functions** → **Deploy a new function** → **Via Editor**.
+2. Nome: `duetto-notifiche` (esattamente così).
+3. Cancella il codice di esempio, incolla tutto `supabase/functions/duetto-notifiche/index.ts` e premi **Deploy**.
+4. Nella pagina della funzione apri le impostazioni (**Details** o **Settings**) e **disattiva la verifica JWT** (la voce si chiama "Verify JWT" o "Enforce JWT verification"), poi salva. La protezione la fa il segreto.
+5. Vai in **Edge Functions** → **Secrets** e aggiungi quattro segreti:
+
+   | Nome | Valore |
+   |---|---|
+   | `VAPID_PUBLIC_KEY` | dalla pagina delle chiavi |
+   | `VAPID_PRIVATE_KEY` | dalla pagina delle chiavi |
+   | `DUETTO_SEGRETO` | dalla pagina delle chiavi (lo stesso del passo N2) |
+   | `VAPID_SUBJECT` | `mailto:` seguito dalla tua email, per esempio `mailto:tu@email.it` |
+
+### N4. Collega l'app
+
+1. Su GitHub apri `config.js`, premi la matita e aggiungi in fondo questa riga, con la tua chiave pubblica:
+   ```js
+   export const VAPID_PUBLIC_KEY = 'B...';
+   ```
+2. Salva, attendi un paio di minuti, poi chiudi e riapri l'app su entrambi i telefoni.
+
+### N5. Attivale su ogni telefono
+
+Ognuno, sul proprio telefono: **Impostazioni** → **Notifiche** → **Attiva le notifiche** → **Consenti**.
+
+- **iPhone**: serve iOS 16.4 o successivo e Duetto aperto **dall'icona sulla schermata Home** (in Safari non funziona).
+- **Android**: funziona con Chrome; l'app installata è consigliata.
+- Uscendo dall'account o abbandonando l'agenda, quel telefono smette di ricevere notifiche.
+
+Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualche secondo.
+
+---
+
 ## Aggiornare da una versione precedente
 
 1. Se avevi già eseguito `schema.sql` prima dell'arrivo di "Abbandona l'agenda": in Supabase, **SQL Editor**, esegui una volta `supabase/aggiornamento-abbandona.sql`. Non cancella dati. Se risponde che la colonna `board_since` esiste già, l'avevi già eseguito.
 2. Su GitHub carica i file nuovi, **senza sovrascrivere il tuo `config.js`**.
 3. Chiudi e riapri l'app su entrambi i telefoni.
+4. Per le notifiche segui la sezione **Notifiche** qui sopra. `notifiche.sql` va eseguito una sola volta: se risponde che `push_subscriptions` esiste già, l'avevi già fatto.
 
 ---
 
@@ -129,11 +190,15 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 | Errori che citano `profiles`, "schema cache" o "permission denied" | Lo script `schema.sql` non è stato eseguito per intero. |
 | "Connessione assente" con internet funzionante | Controlla URL e chiave in `config.js` e che il progetto Supabase non sia in pausa. |
 | Compare ancora la modalità prova | `config.js` è vuoto, oppure GitHub non ha ancora pubblicato la modifica: attendi qualche minuto. |
+| In Impostazioni: "Le notifiche non sono ancora configurate" | Manca la riga `VAPID_PUBLIC_KEY` in `config.js` (passo N4), oppure GitHub non l'ha ancora pubblicata. |
+| "Notifiche non ancora pronte nel database" | Esegui `supabase/notifiche.sql` (passo N2). |
+| Su iPhone non c'è il pulsante "Attiva le notifiche" | Apri Duetto dall'icona sulla schermata Home, non da Safari, e controlla di avere iOS 16.4 o successivo. |
+| Le notifiche non arrivano | In Supabase apri **Edge Functions** → `duetto-notifiche` → **Logs**. Nessuna riga: controlla i due valori del Vault (N2). Chiamate con stato 401: `DUETTO_SEGRETO` è diverso tra Vault e Secrets, oppure "Verify JWT" è ancora attivo (N3). Stato 403: chiavi VAPID diverse tra `config.js` e Secrets; disattiva e riattiva le notifiche sul telefono. |
 | Password dimenticata | Nella versione 1 non c'è il recupero. In SQL Editor: `update auth.users set encrypted_password = extensions.crypt('NuovaPassword', extensions.gen_salt('bf')) where email = 'tua@email.it';` Non eliminare l'utente: perderesti i suoi impegni e frasi. |
 
 ## Limiti della versione 1
 
-- Nessuna **notifica push**: le frasi nuove si vedono aprendo l'app.
+- Le notifiche mostrano il testo della frase anche a schermo bloccato (puoi nasconderlo dalle impostazioni notifiche del telefono).
 - Nessun impegno **ricorrente**.
 - Senza rete si apre l'interfaccia, ma i dati non si caricano.
 - Gli orari sono quelli "da orologio", senza gestione dei fusi.
@@ -148,10 +213,14 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 | `store.js` | Dati: Supabase oppure modalità prova |
 | `dates.js` | Calcoli sulle date |
 | `theme.js` | Tema chiaro e scuro |
+| `push.js` | Attivazione delle notifiche sul telefono |
+| `chiavi-notifiche.html` | Crea le chiavi per le notifiche (si usa una volta) |
 | `config.js` | I tuoi valori Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installazione sul telefono |
 | `supabase/schema.sql` | Database e regole di accesso (installazione nuova) |
 | `supabase/aggiornamento-abbandona.sql` | Solo per aggiornare un database già creato |
+| `supabase/notifiche.sql` | Notifiche: telefoni iscritti e invio alla nuova frase |
+| `supabase/functions/duetto-notifiche/index.ts` | Funzione Supabase che invia le notifiche |
 
 ## Licenze
 

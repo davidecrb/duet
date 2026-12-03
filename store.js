@@ -139,6 +139,20 @@ function cloudStore(sb) {
       unwrap(await sb.from('profiles').update({ display_name: name, color }).eq('id', userId));
     },
 
+    async savePushSubscription({ endpoint, keys }) {
+      const result = await sb.rpc('save_push_subscription', {
+        p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth,
+      });
+      if (result.error && /save_push_subscription/.test(result.error.message)) {
+        throw new Error('Notifiche non ancora pronte nel database: esegui supabase/notifiche.sql (vedi guida).');
+      }
+      unwrap(result);
+    },
+
+    async deletePushSubscription(endpoint) {
+      unwrap(await sb.rpc('delete_push_subscription', { p_endpoint: endpoint }));
+    },
+
     // Chiama onChange quando l'altra persona (o tu da un altro dispositivo) cambia qualcosa.
     subscribe(onChange) {
       const channel = sb.channel('duetto');

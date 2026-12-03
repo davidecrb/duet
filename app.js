@@ -1,5 +1,6 @@
 import * as config from './config.js';
 import { createStore } from './store.js';
+import { pushState, enablePush, disablePush, refreshPush } from './push.js';
 import {
   toKey, fromKey, startOfMonth, addMonths, monthGrid, formatDay, formatMonth,
   dayHeading, relativeTime, timeLabel, eventsOn, upcoming,
@@ -114,6 +115,30 @@ const confirmLeave = () => ask({
   danger: true,
 });
 
+/* ---------- notifiche e uscita ---------- */
+
+const pushKey = () => (store.mode === 'cloud' ? config.VAPID_PUBLIC_KEY ?? '' : '');
+
+// Uscendo, questo telefono smette di ricevere le notifiche dell'account.
+async function forgetPush() {
+  if (store.mode !== 'cloud') return;
+  try {
+    await disablePush(store);
+  } catch {
+    // senza rete: l'iscrizione vecchia scade da sola
+  }
+}
+
+async function signOut() {
+  await forgetPush();
+  await store.signOut();
+}
+
+async function leaveSpace() {
+  await forgetPush();
+  await store.leaveSpace();
+}
+
 /* ---------- avvio e accesso ---------- */
 
 async function boot() {
@@ -204,7 +229,7 @@ function showPairing() {
       onclick: async (e) => {
         const button = e.currentTarget;
         if (!(await confirmSignOut())) return;
-        busy(button, async () => { await store.signOut(); showLogin(); }, (err) => { error.textContent = err.message; });
+        busy(button, async () => { await signOut(); showLogin(); }, (err) => { error.textContent = err.message; });
       },
     }, 'Esci da questo account')));
 }
@@ -217,6 +242,7 @@ async function startApp() {
   render();
   unsubscribe?.();
   unsubscribe = store.subscribe(scheduleRefresh);
+  refreshPush(store, pushKey()).catch(() => {});
 }
 
 function stopApp() {
@@ -617,6 +643,7 @@ function buildSettings() {
     const input = h('input', { type: 'radio', name: 'theme', value, onchange: () => window.duettoTheme.preview(value) });
     return { input, el: h('label', null, input, h('span', null, label)) };
   });
+  s.push = h('div', { class: 'notify' });
   s.code = h('div', { class: 'invite' });
   s.error = h('p', { class: 'form-error', role: 'alert' });
   const save = h('button', { class: 'btn', type: 'submit' }, 'Salva');
@@ -643,8 +670,8 @@ function buildSettings() {
     store.mode === 'demo'
       ? accountButton('Ripristina i dati di esempio', 'link', null, () => store.signOut())
       : [
-        accountButton('Esci da questo account', 'btn btn-quiet', confirmSignOut, () => store.signOut()),
-        accountButton("Abbandona l'agenda", 'btn btn-outline-danger', confirmLeave, () => store.leaveSpace(), "Hai abbandonato l'agenda"),
+        accountButton('Esci da questo account', 'btn btn-quiet', confirmSignOut, signOut),
+        accountButton("Abbandona l'agenda", 'btn btn-outline-danger', confirmLeave, leaveSpace, "Hai abbandonato l'agenda"),
       ]);
 
   const form = h('form', {
@@ -668,6 +695,7 @@ function buildSettings() {
   field('Il tuo nome', s.name),
   h('fieldset', { class: 'swatches' }, h('legend', null, 'Il tuo colore'), s.swatches.map((sw) => sw.el)),
   h('fieldset', { class: 'segmented' }, h('legend', null, 'Tema su questo telefono'), s.themes.map((t) => t.el)),
+  s.push,
   s.code,
   s.error,
   h('div', { class: 'actions' }, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => s.dialog.close() }, 'Annulla'), save),
@@ -686,6 +714,7 @@ function openSettings() {
   for (const { input } of s.themes) input.checked = input.value === window.duettoTheme.saved();
   s.error.textContent = '';
   s.accountError.textContent = '';
+  renderPush();
   s.code.replaceChildren();
   if (!data.partner) {
     s.code.append(
@@ -694,6 +723,36 @@ function openSettings() {
       h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => copy(data.inviteCode) }, 'Copia il codice'));
   }
   s.dialog.showModal();
+}
+
+// Sezione "Notifiche" delle impostazioni: vale solo per questo telefono.
+async function renderPush(message = '') {
+  const s = els.settings;
+  const who = data.partner?.name ?? "l'altra persona";
+  const state = store.mode === 'demo' ? 'demo' : await pushState(pushKey());
+  const texts = {
+    demo: 'Nella modalità prova le notifiche non sono disponibili.',
+    'not-configured': 'Le notifiche non sono ancora configurate: vedi la guida, sezione "Notifiche".',
+    'apple-home': "Su iPhone le notifiche funzionano con iOS 16.4 o successivo, aprendo Duetto dall'icona sulla schermata Home.",
+    unsupported: 'Questo browser non può ricevere notifiche.',
+    denied: 'Hai bloccato le notifiche di Duetto. Riattivale dalle impostazioni del telefono, poi torna qui.',
+    on: `Attive su questo telefono: ti avvisiamo quando ${who} scrive una frase.`,
+    off: `Ricevi un avviso quando ${who} scrive una frase. Nessun'altra notifica.`,
+  };
+  const action = (label, className, task) => h('button', {
+    class: className, type: 'button',
+    onclick: (e) => busy(e.currentTarget, async () => {
+      await task();
+      await renderPush();
+    }, (err) => renderPush(err.message)),
+  }, label);
+
+  s.push.replaceChildren(
+    h('p', { class: 'notify-title' }, 'Notifiche'),
+    h('p', null, texts[state]),
+    state === 'off' && action('Attiva le notifiche', 'btn', () => enablePush(store, pushKey())),
+    state === 'on' && action('Disattiva', 'btn btn-quiet', () => disablePush(store)),
+    message && h('p', { class: 'form-error', role: 'alert' }, message));
 }
 
 boot();
