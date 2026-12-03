@@ -5,5 +5,5 @@
 // i dati sono protetti dalle regole in supabase/schema.sql.
 // NON incollare MAI la chiave "secret" (sb_secret_...) o "service_role".
 
-export const SUPABASE_URL = '';
-export const SUPABASE_KEY = '';
+export const SUPABASE_URL = 'https://fxqzbuildmhlrboqczup.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_VCdOF26drxP8iP8YMl052w_uB8JUCUq';
