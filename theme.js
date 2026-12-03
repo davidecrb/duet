@@ -2,7 +2,7 @@
 // già applicato quando la pagina viene disegnata. La scelta vale per questo telefono.
 (() => {
   const KEY = 'duetto-tema';
-  const BAR = { light: '#f3f5fa', dark: '#12162a' }; // barra di stato del telefono
+  const BAR = { light: '#f5f6fa', dark: '#0f1220' }; // barra di stato del telefono
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   let saved = 'auto';
   try { saved = localStorage.getItem(KEY) || 'auto'; } catch { /* memoria non disponibile */ }

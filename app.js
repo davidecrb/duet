@@ -359,7 +359,7 @@ function inkFor(ev) {
     return color ? mark(color) : 'var(--muted)';
   }
   const other = data.partner?.color ?? data.me.color;
-  return `linear-gradient(${mark(data.me.color)} 50%, ${mark(other)} 50%)`;
+  return `linear-gradient(${mark(data.me.color)}, ${mark(other)})`;
 }
 
 function whoLabel(ev) {
@@ -421,7 +421,7 @@ function renderHome() {
     const mine = note.author_id === me.id;
     const author = personOf(note.author_id);
     const classes = ['hero', mine && 'hero-mine', note.body.length > 90 && 'hero-long'];
-    return h('figure', { class: classes.filter(Boolean).join(' '), style: { background: author.color } },
+    return h('figure', { class: classes.filter(Boolean).join(' '), style: { '--c': author.color } },
       h('blockquote', null, note.body),
       h('figcaption', null, `${nameOf(author)}, ${relativeTime(note.created_at)}`, mine && deleteNoteButton(note)));
   }));
@@ -510,15 +510,17 @@ function renderAgenda() {
   const today = toKey(new Date());
   const hadFocus = els.grid.contains(document.activeElement);
 
-  // Ogni giorno ha due corsie: sopra i tuoi impegni, sotto quelli dell'altra persona.
+  // Sotto ogni giorno: un pallino per chi ha impegni solo suoi,
+  // una lineetta sfumata da un colore all'altro per gli impegni di entrambi.
+  const both = `linear-gradient(90deg, ${mark(me.color)}, ${mark(partner?.color ?? me.color)})`;
   const cells = monthGrid(cursor).map((date) => {
     const key = toKey(date);
     const list = eventsOn(events, key);
-    const lanes = [me, partner].map((person) => {
-      const shown = filter === 'all' || (filter === 'me') === (person === me);
-      const full = shown && list.some((ev) => belongsTo(ev, person));
-      return h('span', { class: 'lane', style: full ? { background: mark(person.color) } : {} });
-    });
+    const own = (person) => person && list.some((ev) => !ev.together && ev.owner_id === person.id);
+    const lanes = h('span', { class: 'marks', 'aria-hidden': 'true' },
+      own(me) && h('span', { class: 'mark-dot', style: { background: mark(me.color) } }),
+      own(partner) && h('span', { class: 'mark-dot', style: { background: mark(partner.color) } }),
+      list.some((ev) => ev.together) && h('span', { class: 'mark-both', style: { background: both } }));
     const classes = ['day', date.getMonth() !== cursor.getMonth() && 'out', key === today && 'is-today'];
     return h('button', {
       type: 'button',
