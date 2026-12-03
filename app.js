@@ -4,6 +4,7 @@ import { pushState, enablePush, disablePush, refreshPush } from './push.js';
 import {
   toKey, fromKey, startOfMonth, addMonths, monthGrid, formatDay, formatMonth,
   dayHeading, relativeTime, timeLabel, eventsOn, upcoming,
+  shiftKey, daysBetween, repeatShort, WEEKDAYS, WORK_WEEK,
 } from './dates.js';
 
 const COLORS = [
@@ -97,6 +98,27 @@ function ask({ title, text, confirmLabel, danger = false }) {
     document.body.append(dialog);
     dialog.showModal();
     cancel.focus();
+  });
+}
+
+// Finestra con più scelte: restituisce il valore scelto, oppure null se si annulla.
+function choose({ title, text, options }) {
+  return new Promise((resolve) => {
+    let answer = null;
+    const dialog = h('dialog', {
+      class: 'confirm', 'aria-labelledby': 'choose-title',
+      onclose: () => { dialog.remove(); resolve(answer); },
+    },
+    h('h2', { id: 'choose-title' }, title),
+    h('p', null, text),
+    h('div', { class: 'choices' },
+      options.map((o) => h('button', {
+        class: o.danger ? 'btn btn-solid-danger' : 'btn btn-quiet', type: 'button',
+        onclick: () => { answer = o.value; dialog.close(); },
+      }, o.label)),
+      h('button', { class: 'link', type: 'button', onclick: () => dialog.close() }, 'Annulla')));
+    document.body.append(dialog);
+    dialog.showModal();
   });
 }
 
@@ -350,7 +372,8 @@ function eventRow(ev, day) {
   return h('li', null, h('button', { class: 'event', type: 'button', onclick: () => openEditor(ev) },
     h('span', { class: 'ink', style: { background: inkFor(ev) } }),
     h('span', { class: 'when' }, h('span', null, time.main), time.sub && h('small', null, time.sub)),
-    h('span', { class: 'what' }, h('span', null, ev.title), h('small', null, whoLabel(ev)))));
+    h('span', { class: 'what' }, h('span', null, ev.title),
+      h('small', null, [whoLabel(ev), repeatShort(ev.series ?? ev)].filter(Boolean).join(' · ')))));
 }
 
 /* ---------- home ---------- */
@@ -534,11 +557,28 @@ function buildEditor() {
     h('div', { class: 'pair' },
       field('Finisce il', f.endDate = h('input', { type: 'date' })),
       field('alle', f.endTime = h('input', { type: 'time' }))),
+    field('Si ripete', f.repeat = h('select', null, REPEAT_CHOICES.map(([value, label]) => h('option', { value }, label)))),
+    f.repeatHint = h('small', { class: 'repeat-hint' }),
+    f.days = h('fieldset', { class: 'segmented weekdays' }, h('legend', null, 'Nei giorni'),
+      WEEKDAYS.map(([n, letter, name]) => h('label', null,
+        h('input', { type: 'checkbox', value: n, 'aria-label': name }), h('span', { 'aria-hidden': 'true' }, letter)))),
+    f.untilField = field('Fino al (lascia vuoto per sempre)', f.until = h('input', { type: 'date' })),
     field('Note', f.notes = h('textarea', { rows: 3, maxlength: 1000 })));
+
+  f.dayInputs = [...f.days.querySelectorAll('input')];
+  f.repeat.addEventListener('change', () => {
+    // "Giorni a scelta": parte dal giorno della settimana dell'inizio.
+    if (f.repeat.value === 'custom' && !f.dayInputs.some((i) => i.checked)) {
+      const weekday = ((fromKey(f.startDate.value || selected).getDay() + 6) % 7) + 1;
+      f.dayInputs[weekday - 1].checked = true;
+    }
+    updateRepeat(f);
+  });
 
   f.allDay.addEventListener('change', () => f.form.classList.toggle('all-day', f.allDay.checked));
   f.startDate.addEventListener('change', () => {
     if (!f.endDate.value || f.endDate.value < f.startDate.value) f.endDate.value = f.startDate.value;
+    updateRepeat(f);
   });
 
   f.heading = h('h2', null);
@@ -549,10 +589,30 @@ function buildEditor() {
 
   const fail = (err) => { f.error.textContent = err.message; };
 
-  f.remove.addEventListener('click', () => {
-    if (!confirm('Eliminare questo impegno?')) return;
+  f.remove.addEventListener('click', async () => {
+    const series = f.series;
+    let task = () => store.deleteEvent(f.id);
+    if (!series) {
+      if (!confirm('Eliminare questo impegno?')) return;
+    } else {
+      const skips = series.skip_dates ?? [];
+      const scope = await choose({
+        title: 'Eliminare un impegno che si ripete',
+        text: 'Quali ripetizioni vuoi eliminare?',
+        options: [
+          { value: 'this', label: 'Solo questo giorno' },
+          f.occ !== series.start_date && { value: 'future', label: 'Da questo giorno in poi' },
+          { value: 'all', label: 'Tutte le ripetizioni', danger: true },
+        ].filter(Boolean),
+      });
+      if (!scope) return;
+      if (scope === 'this') task = () => store.saveEvent(series.id, { skip_dates: [...skips, f.occ] });
+      if (scope === 'future') {
+        task = () => store.saveEvent(series.id, { repeat_until: shiftKey(f.occ, -1), skip_dates: skips.filter((d) => d < f.occ) });
+      }
+    }
     busy(f.remove, async () => {
-      await store.deleteEvent(f.id);
+      await task();
       f.dialog.close();
       toast('Impegno eliminato');
       await refresh();
@@ -561,7 +621,7 @@ function buildEditor() {
 
   f.form = h('form', {
     novalidate: true,
-    onsubmit: (e) => {
+    onsubmit: async (e) => {
       e.preventDefault();
       f.error.textContent = '';
       const allDay = f.allDay.checked;
@@ -573,6 +633,7 @@ function buildEditor() {
         start_time: allDay ? null : f.startTime.value || null,
         end_time: allDay ? null : f.endTime.value || null,
         notes: f.notes.value.trim() || null,
+        ...repeatFields(f),
       };
       let problem = '';
       if (!event.title) problem = "Scrivi un titolo per l'impegno.";
@@ -581,10 +642,31 @@ function buildEditor() {
       else if (event.end_date < event.start_date
         || (event.end_date === event.start_date && event.end_time && event.end_time < event.start_time)) {
         problem = "La fine viene prima dell'inizio.";
+      } else if (f.repeat.value === 'custom' && !event.repeat_days.length) {
+        problem = 'Scegli almeno un giorno della settimana.';
+      } else if (event.repeat_until && event.repeat_until < event.start_date) {
+        problem = "La ripetizione finisce prima dell'inizio.";
       }
       if (problem) { f.error.textContent = problem; return; }
+
+      // Impegno che si ripete: quali ripetizioni cambiare?
+      let scope = 'single';
+      if (f.series) {
+        const options = [
+          sameRepeat(f.series, event) && { value: 'this', label: 'Solo questo giorno' },
+          f.occ !== f.series.start_date && { value: 'future', label: 'Da questo giorno in poi' },
+          { value: 'all', label: 'Tutte le ripetizioni' },
+        ].filter(Boolean);
+        scope = options.length === 1 ? 'all' : await choose({
+          title: 'Modificare un impegno che si ripete',
+          text: 'Quali ripetizioni vuoi cambiare?',
+          options,
+        });
+        if (!scope) return;
+      }
+
       busy(f.save, async () => {
-        await store.saveEvent(f.id, event);
+        await saveWithScope(f, scope, event);
         f.dialog.close();
         selected = event.start_date;
         cursor = startOfMonth(fromKey(selected));
@@ -606,7 +688,10 @@ function openEditor(ev, day = selected) {
   const hour = Math.min(new Date().getHours() + 1, 22);
   const clock = (h24) => `${String(h24).padStart(2, '0')}:00`;
 
-  f.id = ev?.id ?? null;
+  f.series = ev?.series ?? null;  // impegno ricorrente aperto da una sua ripetizione
+  f.occ = ev?.occurrence ?? null;
+  f.id = f.series?.id ?? ev?.id ?? null;
+  const saved = f.series ?? ev;
   f.heading.textContent = !ev ? 'Nuovo impegno' : editable ? 'Modifica impegno' : `Impegno di ${data.partner?.name ?? ''}`;
   f.title.value = ev?.title ?? '';
   f.mine.checked = !ev?.together;
@@ -619,6 +704,11 @@ function openEditor(ev, day = selected) {
   f.startTime.value = ev ? ev.start_time?.slice(0, 5) ?? '' : clock(hour);
   f.endTime.value = ev ? ev.end_time?.slice(0, 5) ?? '' : clock(hour + 1);
   f.notes.value = ev?.notes ?? '';
+  f.repeat.value = repeatChoiceOf(saved);
+  const days = saved?.repeat === 'weekly' ? saved.repeat_days ?? [] : [];
+  for (const input of f.dayInputs) input.checked = days.includes(Number(input.value));
+  f.until.value = saved?.repeat_until ?? '';
+  updateRepeat(f);
   f.error.textContent = '';
   f.form.classList.toggle('all-day', f.allDay.checked);
   f.fields.disabled = !editable;
@@ -627,6 +717,94 @@ function openEditor(ev, day = selected) {
   f.close.textContent = editable ? 'Annulla' : 'Chiudi';
   f.dialog.showModal();
   f.dialog.scrollTop = 0;
+}
+
+/* ---------- ripetizioni ---------- */
+
+const REPEAT_CHOICES = [
+  ['none', 'Mai'],
+  ['daily', 'Ogni giorno'],
+  ['weekly', 'Ogni settimana'],
+  ['weekdays', 'Dal lunedì al venerdì'],
+  ['custom', 'Giorni della settimana a scelta'],
+  ['monthly', 'Ogni mese'],
+  ['yearly', 'Ogni anno'],
+];
+
+const dayMonth = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
+
+function repeatChoiceOf(ev) {
+  if (!ev?.repeat) return 'none';
+  if (ev.repeat !== 'weekly') return ev.repeat;
+  const days = ev.repeat_days ?? [];
+  if (!days.length) return 'weekly';
+  return days.join() === WORK_WEEK.join() ? 'weekdays' : 'custom';
+}
+
+function repeatFields(f) {
+  const choice = f.repeat.value;
+  if (choice === 'none') return { repeat: null, repeat_days: [], repeat_until: null };
+  const picked = f.dayInputs.filter((i) => i.checked).map((i) => Number(i.value));
+  return {
+    repeat: ['weekly', 'weekdays', 'custom'].includes(choice) ? 'weekly' : choice,
+    repeat_days: choice === 'weekdays' ? WORK_WEEK : choice === 'custom' ? picked : [],
+    repeat_until: f.until.value || null,
+  };
+}
+
+const sameRepeat = (a, b) => (a.repeat ?? null) === (b.repeat ?? null)
+  && (a.repeat_days ?? []).join() === (b.repeat_days ?? []).join()
+  && (a.repeat_until ?? null) === (b.repeat_until ?? null);
+
+// Mostra i campi giusti e una frase che spiega la ripetizione scelta.
+function updateRepeat(f) {
+  const choice = f.repeat.value;
+  f.days.hidden = choice !== 'custom';
+  f.untilField.hidden = choice === 'none';
+  const start = f.startDate.value ? fromKey(f.startDate.value) : null;
+  let hint = '';
+  if (start && choice === 'weekly') hint = `Ogni ${WEEKDAYS[(start.getDay() + 6) % 7][2]}.`;
+  if (start && choice === 'monthly') {
+    hint = `Il giorno ${start.getDate()} di ogni mese${start.getDate() > 28 ? " (l'ultimo giorno, nei mesi più corti)" : ''}.`;
+  }
+  if (start && choice === 'yearly') {
+    const leap = start.getMonth() === 1 && start.getDate() === 29;
+    hint = `Ogni anno il ${dayMonth.format(start)}${leap ? ' (il 28 febbraio negli anni non bisestili)' : ''}.`;
+  }
+  f.repeatHint.textContent = hint;
+  f.repeatHint.hidden = !hint;
+}
+
+// Salva secondo la scelta: un impegno normale, una sola ripetizione,
+// da una ripetizione in poi, oppure tutta la serie.
+async function saveWithScope(f, scope, event) {
+  if (scope === 'single') return store.saveEvent(f.id, event);
+  const series = f.series;
+  const skips = series.skip_dates ?? [];
+
+  if (scope === 'this') {
+    // Il giorno esce dalla serie e diventa un impegno a sé.
+    await store.saveEvent(null, { ...event, repeat: null, repeat_days: [], repeat_until: null, skip_dates: [] });
+    return store.saveEvent(series.id, { skip_dates: [...skips, f.occ] });
+  }
+
+  if (scope === 'future') {
+    // La serie vecchia finisce il giorno prima, ne comincia una nuova.
+    await store.saveEvent(null, { ...event, skip_dates: event.repeat ? skips.filter((d) => d >= event.start_date) : [] });
+    return store.saveEvent(series.id, { repeat_until: shiftKey(f.occ, -1), skip_dates: skips.filter((d) => d < f.occ) });
+  }
+
+  // Tutte: se hai spostato la data, si sposta tutta la serie dello stesso numero di giorni.
+  // Con giorni della settimana scelti (es. lun-ven) contano invece i giorni spuntati.
+  if (!event.repeat) return store.saveEvent(series.id, { ...event, skip_dates: [] });
+  const shift = event.repeat_days.length ? 0 : daysBetween(f.occ, event.start_date);
+  const start = shiftKey(series.start_date, shift);
+  return store.saveEvent(series.id, {
+    ...event,
+    start_date: start,
+    end_date: shiftKey(start, daysBetween(event.start_date, event.end_date)),
+    skip_dates: skips.map((d) => shiftKey(d, shift)),
+  });
 }
 
 /* ---------- impostazioni ---------- */

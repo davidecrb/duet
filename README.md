@@ -14,6 +14,8 @@ Un'app web installabile (PWA) per Android e iPhone. Ognuno la usa sul proprio te
 - Filtri Tutti / Tu / Nome.
 - Impegni con orario, a giornata intera o su più giorni, con note.
 - "Solo mio": lo modifica solo chi lo ha creato. "Di entrambi": lo modificate tutti e due.
+- **Impegni che si ripetono**: ogni giorno, ogni settimana, dal lunedì al venerdì, nei giorni della settimana che scegli, ogni mese o ogni anno (per esempio un compleanno). Facoltativamente fino a una certa data.
+- Quando modifichi o elimini un impegno che si ripete, scegli se farlo **solo per quel giorno**, **da quel giorno in poi** o per **tutte le ripetizioni**.
 
 **Impostazioni**
 - Nome e colore personale: Blu, Arancio, Verde, Prugna, Burgundy.
@@ -166,7 +168,8 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 1. Se avevi già eseguito `schema.sql` prima dell'arrivo di "Abbandona l'agenda": in Supabase, **SQL Editor**, esegui una volta `supabase/aggiornamento-abbandona.sql`. Non cancella dati. Se risponde che la colonna `board_since` esiste già, l'avevi già eseguito.
 2. Su GitHub carica i file nuovi, **senza sovrascrivere il tuo `config.js`**.
 3. Chiudi e riapri l'app su entrambi i telefoni.
-4. Per le notifiche segui la sezione **Notifiche** qui sopra. `notifiche.sql` va eseguito una sola volta: se risponde che `push_subscriptions` esiste già, l'avevi già fatto.
+4. Per gli impegni che si ripetono: in **SQL Editor** esegui una volta `supabase/aggiornamento-ricorrenze.sql`. Non cancella dati. Se risponde che la colonna `repeat` esiste già, l'avevi già eseguito. **Fallo prima** di caricare i file nuovi su GitHub, altrimenti l'app non riesce a caricare gli impegni.
+5. Per le notifiche segui la sezione **Notifiche** qui sopra. `notifiche.sql` va eseguito una sola volta: se risponde che `push_subscriptions` esiste già, l'avevi già fatto.
 
 ---
 
@@ -188,6 +191,7 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 |---|---|
 | "Serve la conferma via email" o "Email non confermata" | Disattiva **Confirm email** (passo 1.3), elimina l'utente in **Authentication → Users** e registralo di nuovo. |
 | Errori che citano `profiles`, "schema cache" o "permission denied" | Lo script `schema.sql` non è stato eseguito per intero. |
+| Errore che cita `repeat` o `skip_dates` | Esegui `supabase/aggiornamento-ricorrenze.sql` (vedi "Aggiornare da una versione precedente"). |
 | "Connessione assente" con internet funzionante | Controlla URL e chiave in `config.js` e che il progetto Supabase non sia in pausa. |
 | Compare ancora la modalità prova | `config.js` è vuoto, oppure GitHub non ha ancora pubblicato la modifica: attendi qualche minuto. |
 | In Impostazioni: "Le notifiche non sono ancora configurate" | Manca la riga `VAPID_PUBLIC_KEY` in `config.js` (passo N4), oppure GitHub non l'ha ancora pubblicata. |
@@ -199,7 +203,8 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 ## Limiti della versione 1
 
 - Le notifiche mostrano il testo della frase anche a schermo bloccato (puoi nasconderlo dalle impostazioni notifiche del telefono).
-- Nessun impegno **ricorrente**.
+- Gli impegni ricorrenti non hanno "ogni 2 settimane" o "il primo lunedì del mese".
+- Ogni mese, il giorno 29, 30 o 31: nei mesi più corti l'impegno cade l'ultimo giorno del mese. Ogni anno, il 29 febbraio: negli anni non bisestili cade il 28.
 - Senza rete si apre l'interfaccia, ma i dati non si caricano.
 - Gli orari sono quelli "da orologio", senza gestione dei fusi.
 - Nessuna importazione da Google Calendar o Apple Calendar.
@@ -219,6 +224,7 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installazione sul telefono |
 | `supabase/schema.sql` | Database e regole di accesso (installazione nuova) |
 | `supabase/aggiornamento-abbandona.sql` | Solo per aggiornare un database già creato |
+| `supabase/aggiornamento-ricorrenze.sql` | Solo per aggiornare un database già creato: impegni che si ripetono |
 | `supabase/notifiche.sql` | Notifiche: telefoni iscritti e invio alla nuova frase |
 | `supabase/functions/duetto-notifiche/index.ts` | Funzione Supabase che invia le notifiche |
 

@@ -38,10 +38,17 @@ create table public.events (
   end_time   time,
   together   boolean not null default false,    -- impegno di entrambi
   notes      text check (char_length(notes) <= 1000),
+  -- Ripetizione: vuoto = una volta sola. Vedi dates.js per i dettagli.
+  repeat       text check (repeat in ('daily', 'weekly', 'monthly', 'yearly')),
+  repeat_days  smallint[] not null default '{}' check (repeat_days <@ '{1,2,3,4,5,6,7}'),
+  repeat_until date,
+  skip_dates   date[] not null default '{}' check (cardinality(skip_dates) <= 1000),
   created_at timestamptz not null default now(),
   check (end_date >= start_date),
   check (end_time is null or start_time is not null),
-  check (end_time is null or end_date > start_date or end_time >= start_time)
+  check (end_time is null or end_date > start_date or end_time >= start_time),
+  check (repeat is not null or (repeat_until is null and repeat_days = '{}')),
+  check (repeat_until is null or repeat_until >= start_date)
 );
 create index on public.events (space_id, start_date);
 
@@ -117,8 +124,10 @@ revoke all on public.spaces, public.profiles, public.events, public.messages fro
 grant select on public.spaces, public.profiles to authenticated;
 grant update (display_name, color) on public.profiles to authenticated;
 grant select, delete on public.events, public.messages to authenticated;
-grant insert (title, start_date, end_date, start_time, end_time, together, notes) on public.events to authenticated;
-grant update (title, start_date, end_date, start_time, end_time, together, notes) on public.events to authenticated;
+grant insert (title, start_date, end_date, start_time, end_time, together, notes,
+               repeat, repeat_days, repeat_until, skip_dates) on public.events to authenticated;
+grant update (title, start_date, end_date, start_time, end_time, together, notes,
+               repeat, repeat_days, repeat_until, skip_dates) on public.events to authenticated;
 grant insert (body) on public.messages to authenticated;
 
 create policy spaces_read on public.spaces for select to authenticated

@@ -46,7 +46,7 @@ function cloudStore(sb) {
     for (let from = 0; ; from += 1000) {
       const page = unwrap(await sb
         .from('events')
-        .select('id, owner_id, title, start_date, end_date, start_time, end_time, together, notes')
+        .select('id, owner_id, title, start_date, end_date, start_time, end_time, together, notes, repeat, repeat_days, repeat_until, skip_dates')
         .order('start_date')
         .order('id')
         .range(from, from + 999));
@@ -166,14 +166,15 @@ function cloudStore(sb) {
 }
 
 function demoStore() {
-  const KEY = 'duetto-prova-1';
+  const KEY = 'duetto-prova-2';
 
   function seed() {
     const now = new Date();
     const day = (n) => toKey(addDays(now, n));
     const event = (id, owner_id, title, from, start_time, end_time, extra = {}) => ({
       id, owner_id, title, start_date: day(from), end_date: day(from),
-      start_time, end_time, together: false, notes: null, ...extra,
+      start_time, end_time, together: false, notes: null,
+      repeat: null, repeat_days: [], repeat_until: null, skip_dates: [], ...extra,
     });
     return {
       me: { id: 'me', name: 'Sam', color: '#2B59C3' },
@@ -188,6 +189,8 @@ function demoStore() {
         event('6', 'me', 'Revisione auto', 8, '08:30', '09:30'),
         event('7', 'alex', 'Corso di ceramica', -3, '19:00', '21:00'),
         event('8', 'alex', 'Corso di ceramica', 11, '19:00', '21:00'),
+        event('9', 'alex', 'Lavoro', -30, '09:00', '18:00', { repeat: 'weekly', repeat_days: [1, 2, 3, 4, 5] }),
+        event('10', 'me', 'Compleanno di Alex', 6, null, null, { together: true, repeat: 'yearly' }),
       ],
       notes: [
         { id: 'a', author_id: 'alex', body: 'Stasera cucino io. Porta solo il pane!', created_at: new Date(now - 25 * 60000).toISOString() },
