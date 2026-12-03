@@ -15,6 +15,10 @@ Un'app web installabile (PWA) per Android e iPhone. Ognuno la usa sul proprio te
 - Impegni con orario, a giornata intera o su più giorni, con note.
 - "Solo mio": lo modifica solo chi lo ha creato. "Di entrambi": lo modificate tutti e due.
 
+**Impostazioni**
+- Nome e colore personale: Blu, Arancio, Verde, Prugna, Burgundy.
+- Tema Automatico (segue il telefono), Chiaro o Scuro. La scelta vale solo per il telefono su cui la fai.
+
 ## Com'è fatta
 
 | Parte | Strumento |
@@ -124,6 +128,7 @@ Fatelo **dall'app installata**: su iPhone l'accesso fatto in Safari non passa al
 | `app.js` | Schermate Home e Agenda |
 | `store.js` | Dati: Supabase oppure modalità prova |
 | `dates.js` | Calcoli sulle date |
+| `theme.js` | Tema chiaro e scuro |
 | `config.js` | I tuoi valori Supabase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installazione sul telefono |
 | `supabase/schema.sql` | Database e regole di accesso |

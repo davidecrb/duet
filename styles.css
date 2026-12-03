@@ -8,7 +8,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: #f3f5fa;
   --surface: #ffffff;
   --ink: #1c2552;
@@ -16,17 +16,22 @@
   --line: #d8ddec;
   --me: #2b59c3;
   --danger: #b3261e;
+  /* Quanto bianco aggiungere ai colori personali su lineette e bordi. */
+  --lift: 0%;
+  --me-mark: color-mix(in srgb, white var(--lift), var(--me));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #12162a;
-    --surface: #1b2140;
-    --ink: #eef0fa;
-    --muted: #a9b1ce;
-    --line: #323a63;
-    --danger: #ff8a80;
-  }
+/* L'attributo data-theme è impostato da theme.js. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #12162a;
+  --surface: #1b2140;
+  --ink: #eef0fa;
+  --muted: #a9b1ce;
+  --line: #323a63;
+  --danger: #ff8a80;
+  /* Sul fondo scuro i colori intensi (es. burgundy) sparirebbero. */
+  --lift: 32%;
 }
 
 * { box-sizing: border-box; }
@@ -54,7 +59,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: 0.5; cursor: default; }
-:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--me-mark); outline-offset: 2px; }
 
 /* 16px sui campi: evita lo zoom automatico su iPhone. */
 input[type='text'], input[type='email'], input[type='password'],
@@ -104,14 +109,14 @@ textarea { resize: vertical; }
   color: var(--muted);
   font-size: 0.8125rem;
 }
-.tabs button[aria-current='page'] { color: var(--ink); border-top-color: var(--me); font-weight: 700; }
+.tabs button[aria-current='page'] { color: var(--ink); border-top-color: var(--me-mark); font-weight: 700; }
 
 /* ---------- pulsanti ---------- */
 
 .btn {
   min-height: 46px;
   padding: 10px 20px;
-  border: 1.5px solid var(--me);
+  border: 1.5px solid var(--me-mark);
   border-radius: 999px;
   background: var(--me);
   color: #fff;
@@ -164,10 +169,10 @@ textarea { resize: vertical; }
   max-width: 86%;
   padding: 10px 14px;
   background: var(--surface);
-  border-left: 5px solid var(--c);
+  border-left: 5px solid color-mix(in srgb, white var(--lift), var(--c));
   border-radius: 4px 14px 14px 4px;
 }
-.note-mine { justify-self: end; text-align: right; border-left: 0; border-right: 5px solid var(--c); border-radius: 14px 4px 4px 14px; }
+.note-mine { justify-self: end; text-align: right; border-left: 0; border-right: 5px solid color-mix(in srgb, white var(--lift), var(--c)); border-radius: 14px 4px 4px 14px; }
 .note p { overflow-wrap: anywhere; white-space: pre-wrap; }
 .note .link { min-height: 28px; margin-left: 10px; padding: 0; font-size: 0.8125rem; }
 
@@ -252,20 +257,20 @@ fieldset legend { padding: 0; margin-bottom: 4px; font-size: 0.875rem; color: va
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .check input { width: 22px; height: 22px; accent-color: var(--me); }
 
-.segmented { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; border: 0; min-width: 0; }
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; border: 0; min-width: 0; }
 .segmented label { position: relative; }
 .segmented input { position: absolute; opacity: 0; }
-.segmented span { display: block; padding: 10px; text-align: center; background: var(--surface); border: 1.5px solid var(--line); }
+.segmented span { display: block; padding: 10px 4px; text-align: center; background: var(--surface); border: 1.5px solid var(--line); }
 .segmented label:first-of-type span { border-radius: 10px 0 0 10px; }
 .segmented label:last-of-type span { border-radius: 0 10px 10px 0; }
-.segmented input:checked + span { background: var(--me); border-color: var(--me); color: #fff; font-weight: 600; }
+.segmented input:checked + span { background: var(--me); border-color: var(--me-mark); color: #fff; font-weight: 600; }
 .segmented input:disabled + span { opacity: 0.55; }
-.segmented input:focus-visible + span { outline: 3px solid var(--me); outline-offset: 2px; }
+.segmented input:focus-visible + span { outline: 3px solid var(--me-mark); outline-offset: 2px; }
 
-.swatches { display: flex; gap: 14px; margin: 0; padding: 0; border: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; border: 0; }
 .swatch { position: relative; }
 .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; }
-.swatch span { display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--c); pointer-events: none; }
+.swatch span { display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--c); border: 1px solid var(--line); pointer-events: none; }
 .swatch input:checked + span { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
 .swatch input:focus-visible + span { outline: 3px solid var(--c); outline-offset: 8px; }
 

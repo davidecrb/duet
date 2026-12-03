@@ -10,6 +10,7 @@ const COLORS = [
   ['#BC4E0B', 'Arancio'],
   ['#1F7A4D', 'Verde'],
   ['#9B2C7A', 'Prugna'],
+  ['#800020', 'Burgundy'],
 ];
 
 const root = document.getElementById('app');
@@ -255,13 +256,19 @@ function render() {
   renderAgenda();
 }
 
+// Colore personale per lineette e pallini: schiarito nel tema scuro (vedi --lift).
+const mark = (color) => `color-mix(in srgb, white var(--lift), ${color})`;
+
 const personOf = (id) => (id === data.me.id ? data.me : data.partner);
 const nameOf = (person) => (person?.id === data.me.id ? 'Tu' : person?.name ?? '');
 
 function inkFor(ev) {
-  if (!ev.together) return personOf(ev.owner_id)?.color ?? 'var(--muted)';
+  if (!ev.together) {
+    const color = personOf(ev.owner_id)?.color;
+    return color ? mark(color) : 'var(--muted)';
+  }
   const other = data.partner?.color ?? data.me.color;
-  return `linear-gradient(${data.me.color} 50%, ${other} 50%)`;
+  return `linear-gradient(${mark(data.me.color)} 50%, ${mark(other)} 50%)`;
 }
 
 function whoLabel(ev) {
@@ -395,7 +402,7 @@ function renderAgenda() {
   els.filters.replaceChildren(...options.map(([key, label, person]) => h('button', {
     class: 'chip', type: 'button', 'aria-pressed': String(filter === key),
     onclick: () => { filter = key; renderAgenda(); },
-  }, person && h('span', { class: 'dot', style: { background: person.color } }), label)));
+  }, person && h('span', { class: 'dot', style: { background: mark(person.color) } }), label)));
 
   const events = visibleEvents();
   const today = toKey(new Date());
@@ -408,7 +415,7 @@ function renderAgenda() {
     const lanes = [me, partner].map((person) => {
       const shown = filter === 'all' || (filter === 'me') === (person === me);
       const full = shown && list.some((ev) => belongsTo(ev, person));
-      return h('span', { class: 'lane', style: full ? { background: person.color } : {} });
+      return h('span', { class: 'lane', style: full ? { background: mark(person.color) } : {} });
     });
     const classes = ['day', date.getMonth() !== cursor.getMonth() && 'out', key === today && 'is-today'];
     return h('button', {
@@ -562,6 +569,11 @@ function buildSettings() {
     const input = h('input', { type: 'radio', name: 'color', value, 'aria-label': label });
     return { input, el: h('label', { class: 'swatch', style: { '--c': value } }, input, h('span')) };
   });
+  s.themes = [['auto', 'Automatico'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([value, label]) => {
+    // Anteprima immediata: diventa definitiva con "Salva".
+    const input = h('input', { type: 'radio', name: 'theme', value, onchange: () => window.duettoTheme.preview(value) });
+    return { input, el: h('label', null, input, h('span', null, label)) };
+  });
   s.code = h('div', { class: 'invite' });
   s.error = h('p', { class: 'form-error', role: 'alert' });
   const save = h('button', { class: 'btn', type: 'submit' }, 'Salva');
@@ -583,6 +595,7 @@ function buildSettings() {
       const color = s.swatches.find((sw) => sw.input.checked)?.input.value ?? data.me.color;
       if (!name) { s.error.textContent = 'Scrivi il tuo nome.'; return; }
       if (color === data.partner?.color) { s.error.textContent = `Quel colore è già di ${data.partner.name}.`; return; }
+      window.duettoTheme.save(s.themes.find((t) => t.input.checked)?.input.value ?? 'auto');
       busy(save, async () => {
         await store.updateProfile({ name, color });
         s.dialog.close();
@@ -594,12 +607,14 @@ function buildSettings() {
   h('h2', null, 'Impostazioni'),
   field('Il tuo nome', s.name),
   h('fieldset', { class: 'swatches' }, h('legend', null, 'Il tuo colore'), s.swatches.map((sw) => sw.el)),
+  h('fieldset', { class: 'segmented' }, h('legend', null, 'Tema su questo telefono'), s.themes.map((t) => t.el)),
   s.code,
   s.error,
   h('div', { class: 'actions' }, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => s.dialog.close() }, 'Annulla'), save),
   leave);
 
-  s.dialog = h('dialog', { class: 'sheet' }, form);
+  // Chiudendo senza salvare si torna al tema precedente.
+  s.dialog = h('dialog', { class: 'sheet', onclose: () => window.duettoTheme.reset() }, form);
   els.settings = s;
   return s.dialog;
 }
@@ -608,6 +623,7 @@ function openSettings() {
   const s = els.settings;
   s.name.value = data.me.name;
   for (const { input } of s.swatches) input.checked = input.value === data.me.color;
+  for (const { input } of s.themes) input.checked = input.value === window.duettoTheme.saved();
   s.error.textContent = '';
   s.code.replaceChildren();
   if (!data.partner) {
