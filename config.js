@@ -7,3 +7,4 @@
 
 export const SUPABASE_URL = 'https://fxqzbuildmhlrboqczup.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_VCdOF26drxP8iP8YMl052w_uB8JUCUq';
+export const VAPID_PUBLIC_KEY = 'BA5guSWY5AWcaGytTdMYlrQudGZk3qpFPlgycFOVL3elmu4YfoKL6PKjcja-eEmcBvp1eJf4yEm6j8dTGgmactk';
