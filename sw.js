@@ -2,7 +2,7 @@
 // Strategia "prima la rete": gli aggiornamenti arrivano subito, la copia salvata serve solo offline.
 // I dati (richieste a Supabase) non vengono mai salvati qui.
 
-const CACHE = 'duetto-v8';
+const CACHE = 'duetto-v9';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'store.js', 'dates.js', 'config.js', 'theme.js', 'push.js',
   'manifest.webmanifest', 'fonts/DMSans.ttf', 'icons/icon-192.png',

@@ -20,6 +20,7 @@ Un'app web installabile (PWA) per Android e iPhone. Ognuno la usa sul proprio te
 **Impostazioni**
 - Nome e colore personale: Blu, Arancio, Verde, Prugna, Burgundy.
 - Tema Automatico (segue il telefono), Chiaro o Scuro. La scelta vale solo per il telefono su cui la fai.
+- **Widget per iPhone** (facoltativo): una striscia sulla schermata Home con i prossimi impegni. Si installa dalla pagina `widget.html` (Impostazioni → "Widget per la schermata Home"), con l'app gratuita Scriptable.
 - **Notifiche** (facoltative, vedi sotto): un avviso sul telefono **solo** quando l'altra persona scrive una frase. Nessun'altra notifica. Si attivano e disattivano per ogni telefono.
 - **Esci da questo account** (con conferma): i dati restano salvati.
 - **Abbandona l'agenda** (con conferma, non si può annullare): vedi sotto.
@@ -198,6 +199,8 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 | "Notifiche non ancora pronte nel database" | Esegui `supabase/notifiche.sql` (passo N2). |
 | Su iPhone non c'è il pulsante "Attiva le notifiche" | Apri Duetto dall'icona sulla schermata Home, non da Safari, e controlla di avere iOS 16.4 o successivo. |
 | Le notifiche non arrivano | In Supabase apri **Edge Functions** → `duetto-notifiche` → **Logs**. Nessuna riga: controlla i due valori del Vault (N2). Chiamate con stato 401: `DUETTO_SEGRETO` è diverso tra Vault e Secrets, oppure "Verify JWT" è ancora attivo (N3). Stato 403: chiavi VAPID diverse tra `config.js` e Secrets; disattiva e riattiva le notifiche sul telefono. |
+| Il widget dice "Accesso scaduto" | Apri lo script Duetto in Scriptable e accedi di nuovo. |
+| Il widget non si aggiorna subito | È normale: iPhone aggiorna i widget ogni 15–30 minuti circa. |
 | Password dimenticata | Nella versione 1 non c'è il recupero. In SQL Editor: `update auth.users set encrypted_password = extensions.crypt('NuovaPassword', extensions.gen_salt('bf')) where email = 'tua@email.it';` Non eliminare l'utente: perderesti i suoi impegni e frasi. |
 
 ## Limiti della versione 1
@@ -218,6 +221,8 @@ Per provare: una persona scrive una frase, l'altra chiude l'app e aspetta qualch
 | `store.js` | Dati: Supabase oppure modalità prova |
 | `dates.js` | Calcoli sulle date |
 | `theme.js` | Tema chiaro e scuro |
+| `widget.html` | Istruzioni e copia dello script del widget per iPhone |
+| `widget/duetto-widget.js` | Lo script del widget (per l'app Scriptable) |
 | `push.js` | Attivazione delle notifiche sul telefono |
 | `chiavi-notifiche.html` | Crea le chiavi per le notifiche (si usa una volta) |
 | `config.js` | I tuoi valori Supabase |

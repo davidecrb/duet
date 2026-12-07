@@ -486,3 +486,4 @@ fieldset legend { padding: 0; margin-bottom: 6px; font-size: 0.8125rem; font-wei
   *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+.widget-link { justify-self: start; }

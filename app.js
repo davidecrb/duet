@@ -886,6 +886,7 @@ function buildSettings() {
   h('fieldset', { class: 'swatches' }, h('legend', null, 'Il tuo colore'), s.swatches.map((sw) => sw.el)),
   h('fieldset', { class: 'segmented' }, h('legend', null, 'Tema su questo telefono'), s.themes.map((t) => t.el)),
   s.push,
+  h('a', { class: 'link widget-link', href: 'widget.html' }, 'Widget per la schermata Home (iPhone)'),
   s.code,
   s.error,
   h('div', { class: 'actions' }, h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => s.dialog.close() }, 'Annulla'), save),
