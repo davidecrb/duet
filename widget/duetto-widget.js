@@ -19,8 +19,11 @@ const CACHE_FILE = 'duetto-widget.json';
 async function call(path, { method = 'GET', body, token } = {}) {
   const req = new Request(`${SUPABASE_URL}${path}`);
   req.method = method;
-  req.headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
-  if (token) req.headers.Authorization = `Bearer ${token}`;
+  // Le intestazioni vanno assegnate tutte insieme: Scriptable ne fa una copia,
+  // quindi aggiungerne una dopo (req.headers.X = ...) non ha effetto.
+  const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  req.headers = headers;
   if (body) req.body = JSON.stringify(body);
   req.timeoutInterval = 15;
   const data = await req.loadJSON();
